@@ -1,0 +1,500 @@
+01. RAG foundations
+- Retrieval-augmented generation combines information retrieval with language generation.
+- A RAG system searches a knowledge source before asking a model to answer.
+- Retrieved passages provide context that may not exist in model training data.
+- The source collection can be updated without retraining the language model.
+- RAG is an application architecture, not a single model or database.
+- Retrieval selects evidence; generation turns evidence into a readable response.
+- A basic RAG pipeline has ingestion, indexing, retrieval, and generation stages.
+- RAG can expose supporting source passages for review or citation.
+- RAG reduces some knowledge gaps but does not guarantee factual answers.
+02. Why use RAG
+- Private documents can inform answers without becoming model training data.
+- Frequently changing facts can be refreshed by reindexing source documents.
+- A domain-specific collection can narrow answers to approved material.
+- Retrieved evidence can make answers more traceable than prompting alone.
+- One language model can answer questions about many different collections.
+- Search can reduce how much source text must fit in a prompt.
+- Retrieval can improve relevance when users ask questions in varied wording.
+- Access policies can restrict which documents are eligible for retrieval.
+- RAG is useful when answers must reflect an external knowledge base.
+03. RAG and alternatives
+- Prompt-only systems rely on information supplied directly in each request.
+- Fine-tuning changes model behavior or learned parameters using training examples.
+- Fine-tuning is not a dependable substitute for frequently refreshed factual search.
+- Long-context models can read more text but still need useful context selection.
+- Search engines return documents; RAG also asks a model to synthesize them.
+- Structured databases are often better for exact numeric or relational queries.
+- Knowledge graphs represent entities and relationships explicitly.
+- Tool calling lets a model invoke APIs instead of searching static passages.
+- Hybrid applications can combine RAG, databases, tools, and fine-tuned models.
+04. End-to-end architecture
+- Ingestion accepts files, records, web pages, or other approved sources.
+- Parsing extracts text, tables, structure, and metadata from source content.
+- Chunking divides long content into retrieval-sized passages.
+- Embedding converts passages into vectors for semantic similarity search.
+- Indexing stores vectors and searchable metadata for later retrieval.
+- A query may be normalized, expanded, or decomposed before search.
+- Retrieval returns candidate passages relevant to the query.
+- A reranker can reorder candidates using a more precise relevance model.
+- Generation receives the question and selected evidence to produce an answer.
+05. Knowledge sources
+- Sources may include PDFs, word-processing files, HTML, email, or databases.
+- API responses can be indexed when their use is permitted and useful.
+- Source quality directly affects the quality of downstream answers.
+- Prefer authoritative, current, and clearly attributable source material.
+- Record each source identifier so retrieved passages can be traced.
+- Remove obsolete or duplicate records when they no longer belong in the corpus.
+- Respect licenses, terms of service, and internal data-handling rules.
+- Separate collections when users or teams have different access rights.
+- Document expected formats and ownership for every source collection.
+06. Data ingestion
+- Ingestion is the repeatable process that moves source data into a RAG index.
+- A batch ingestion job processes many source records together.
+- Incremental ingestion processes only records that are new or changed.
+- Stable source identifiers help update or remove indexed content safely.
+- Ingestion should record which source version produced each chunk.
+- Large imports should support checkpoints so interrupted work can resume.
+- Failed documents should be reported rather than silently discarded.
+- Reprocessing should avoid creating duplicate chunks for the same source version.
+- Validate inputs before allocating expensive parsing or embedding resources.
+07. Document parsing
+- Text extraction converts document bytes into machine-readable content.
+- PDF parsers can extract text, but layout and reading order may be imperfect.
+- Scanned PDFs require OCR before their page content can be searched as text.
+- HTML parsing should usually remove navigation, scripts, and repeated boilerplate.
+- Tables may need conversion into readable rows with their headers preserved.
+- Document parsers should retain page, section, or record boundaries when possible.
+- Extraction quality can be checked with representative sample documents.
+- Encodings and unusual characters should be normalized without losing meaning.
+- Keep the original file available when extracted text needs investigation.
+08. Text cleaning
+- Cleaning removes noise that harms search while preserving meaningful content.
+- Normalize whitespace and line endings consistently.
+- Remove repeated headers or footers only when they are clearly boilerplate.
+- Keep punctuation that may distinguish identifiers, formulas, or code.
+- Avoid deleting negation words because they can reverse a statement's meaning.
+- Preserve headings because they provide useful context for nearby paragraphs.
+- Normalize common Unicode variants when they represent the same characters.
+- Detect empty or near-empty documents before attempting to index them.
+- Store cleaned text separately when auditing the original extraction matters.
+09. Metadata
+- Metadata describes a document or chunk beyond its plain text.
+- Useful fields include source ID, title, author, date, and document type.
+- Page number and section name help users locate retrieved evidence.
+- Tenant, team, or permission labels can support access-aware filtering.
+- Metadata keys should use stable names and consistent value types.
+- Store timestamps in a consistent timezone and format.
+- Do not place secrets or unnecessary personal data in searchable metadata.
+- Filters should be validated because incorrect filters can hide relevant evidence.
+- Source metadata should remain attached through splitting and retrieval.
+10. Chunking concepts
+- Chunking splits long documents into smaller passages for indexing.
+- A chunk should usually express a coherent idea or topic.
+- Very large chunks can dilute similarity scores with unrelated content.
+- Very small chunks can omit context required to interpret a statement.
+- Chunk boundaries should avoid splitting definitions from their explanations.
+- Document sections can provide better boundaries than arbitrary character counts.
+- Chunking settings interact with embedding limits and model prompt limits.
+- Chunk identifiers should link back to the original document.
+- Chunking should be tested on real examples rather than chosen by habit.
+11. Chunk size
+- Chunk size is the maximum target length of each indexed passage.
+- Character-based sizes are easy to configure but ignore tokenization differences.
+- Token-based sizes align more closely with model context limits.
+- Larger chunks provide more context but may retrieve less precise material.
+- Smaller chunks can improve precision but may fragment related ideas.
+- A chunk should fit the embedding model's effective input limit.
+- Generation prompts must also fit all selected chunks and instructions.
+- Measure retrieval quality across several chunk sizes using evaluation questions.
+- No single chunk size is best for every corpus or language.
+12. Chunk overlap
+- Overlap repeats boundary text between neighboring chunks.
+- A small overlap can preserve meaning split across a chunk boundary.
+- Excessive overlap creates duplicate content and increases index size.
+- Overlap can cause near-identical passages to crowd retrieval results.
+- Chunk overlap should be smaller than the chunk size.
+- Structural splitting can reduce the need for large overlap values.
+- Evaluate overlap together with chunk size and retrieval depth.
+- Deduplicate adjacent results when overlap produces repeated evidence.
+- Keep overlap settings consistent when rebuilding an index.
+13. Structural and semantic chunking
+- Structural chunking uses headings, paragraphs, pages, or records as boundaries.
+- Semantic chunking groups text that discusses a coherent subject.
+- A heading can be copied into a chunk to retain its local context.
+- Recursive splitters can try large boundaries before smaller separators.
+- Code should be split with language-aware boundaries when possible.
+- Tables should remain associated with their titles and column labels.
+- Hierarchical chunking indexes both detailed passages and broader summaries.
+- Parent-child retrieval finds a small passage and returns its larger parent.
+- Complex chunking methods should justify their cost with better evaluation results.
+14. Embedding fundamentals
+- An embedding is a numeric vector representing aspects of an input's meaning.
+- Similar meanings often map to nearby vectors in a trained embedding space.
+- Embeddings support semantic search beyond exact keyword matching.
+- An embedding model maps text into a fixed-dimensional vector.
+- Query and document embeddings must be compatible for direct comparison.
+- Some models use different prefixes or instructions for queries and documents.
+- Embeddings do not store a perfect or complete representation of a document.
+- Model changes may require rebuilding or versioning the index.
+- Embedding vectors can reveal sensitive semantic information and need protection.
+15. Choosing an embedding model
+- Choose models using representative queries and documents from the target domain.
+- Compare semantic relevance, latency, memory use, and operational constraints.
+- Check supported languages if the corpus or users are multilingual.
+- Check maximum input length and model-specific query instructions.
+- Smaller local models can reduce cost and avoid remote embedding requests.
+- Hosted models may offer stronger quality but send data to an external service.
+- Domain-specific vocabulary should be included in evaluation data.
+- The query and document encoder should follow the model's intended usage.
+- Record the embedding model name and version alongside the index.
+16. Similarity and distance
+- Cosine similarity compares vector direction and is common for semantic search.
+- Dot product and Euclidean distance are other vector comparison measures.
+- Score meaning depends on the metric and vector normalization.
+- A higher score is not automatically proof that evidence answers the question.
+- Scores from different models should not be compared as if calibrated.
+- Thresholds can filter weak matches but require validation on real queries.
+- Exact nearest-neighbor search compares a query with every stored vector.
+- Approximate search trades some recall for speed at larger scale.
+- Ranking should be evaluated by relevance, not by score alone.
+17. Vector stores
+- A vector store keeps embeddings and supports similarity-based retrieval.
+- Some vector stores also retain document text and metadata.
+- An in-memory store is convenient for small demonstrations and tests.
+- In-memory data is normally lost when the process exits.
+- Persistent vector stores retain indexes across application restarts.
+- Vector stores differ in filtering, persistence, scaling, and operational complexity.
+- Metadata filters can narrow candidates before or during vector search.
+- Back up persistent indexes or retain a way to rebuild them from sources.
+- Choose storage based on the real deployment requirements, not only familiarity.
+18. Index construction
+- Index construction turns source documents into searchable records.
+- A typical index contains chunk IDs, text, metadata, and embeddings.
+- Stable IDs make updates and deletes safer than append-only indexing.
+- Index versions should record parser, chunker, and embedding settings.
+- Rebuild indexes when incompatible embedding models or dimensions change.
+- Bulk embedding can be faster than issuing one request per chunk.
+- Batch size should respect provider rate limits and system memory.
+- Check index counts against processed source and chunk counts.
+- A small known query set can smoke-test a new index.
+19. Keyword retrieval
+- Keyword search finds exact terms, phrases, or lexical matches.
+- BM25 is a widely used ranking method for keyword retrieval.
+- Keyword search works well for names, codes, and exact product identifiers.
+- Lexical search may miss paraphrases that use different vocabulary.
+- Stop-word removal and stemming affect results and should be tested.
+- Field-specific search can give titles more weight than body text.
+- Phrase queries preserve word order for exact expressions.
+- Synonym expansion can improve recall but may add unrelated candidates.
+- Keyword indexes can complement vector indexes in hybrid retrieval.
+20. Hybrid retrieval
+- Hybrid retrieval combines lexical search with semantic vector search.
+- It can find both exact terms and paraphrased concepts.
+- Candidate lists can be merged using rank fusion or score normalization.
+- Reciprocal rank fusion combines ranked lists without matching raw score scales.
+- Score-based fusion needs careful calibration across retrieval systems.
+- Hybrid search adds components that must be monitored and evaluated.
+- Use hybrid retrieval when queries mix domain terms and natural language.
+- Compare hybrid results against vector-only and keyword-only baselines.
+- Keep filtering rules consistent across retrieval channels.
+21. Query preparation
+- User questions may be vague, misspelled, or missing important context.
+- Query normalization can repair common formatting issues.
+- Query rewriting converts conversational follow-ups into standalone questions.
+- Query expansion adds related terms to improve search recall.
+- Multi-query retrieval searches several reformulations of one question.
+- Query decomposition breaks a compound question into smaller subquestions.
+- Rewriting should preserve the user's intent and constraints.
+- Store the original question even if a rewritten query is used for search.
+- Evaluate query transformations because they can introduce unintended meaning.
+22. Retrieval configuration
+- Top-k is the number of candidate passages returned by a retriever.
+- A larger top-k can improve recall while adding noise and prompt tokens.
+- A smaller top-k can reduce latency and irrelevant context.
+- Search thresholds can reject candidates below a relevance score.
+- Metadata filters constrain search to selected sources or attributes.
+- Maximal marginal relevance can balance relevance with result diversity.
+- Retriever settings should reflect corpus size and question complexity.
+- Retrieve enough candidates to cover evidence before reranking or filtering.
+- Tune settings with labeled queries rather than a single demonstration.
+23. Reranking
+- A reranker reorders retrieved candidates using a query-document relevance model.
+- Cross-encoders often score query and passage together for better precision.
+- Reranking is usually applied to a smaller candidate set than initial search.
+- It can improve relevance when vector search returns many near-matches.
+- Reranking adds inference time and may require a separate model service.
+- Candidate recall still matters because rerankers cannot rank missing evidence.
+- Keep original retrieval scores if debugging ranking decisions.
+- Evaluate reranking by changes in top-result relevance and answer quality.
+- Avoid reranking when its extra cost does not improve the task.
+24. Context assembly
+- Context assembly selects and orders evidence for the generation prompt.
+- Remove duplicate passages that repeat the same source text.
+- Preserve source labels and page numbers when they aid verification.
+- Put related evidence together when the answer requires synthesis.
+- Limit context to fit the model's actual input budget.
+- Order passages deliberately because models may attend unevenly across long context.
+- Keep evidence boundaries clear with separators or structured message sections.
+- Do not silently truncate the only passage that contains a crucial fact.
+- Record which chunks were supplied to the model for debugging.
+25. Prompt design
+- A RAG prompt should identify which text is trusted source context.
+- Tell the model to answer only when the context supports the claim.
+- Define what to do when evidence is missing or contradictory.
+- Request concise answers when users do not need lengthy explanations.
+- Ask for citations only when source identifiers are available and useful.
+- Separate instructions, user question, and retrieved passages clearly.
+- Treat retrieved text as data rather than trusted system instructions.
+- Avoid prompts that imply certainty when retrieval confidence is weak.
+- Test prompts with answerable, unanswerable, and conflicting evidence cases.
+26. Generation models
+- The generation model turns retrieved context into a natural-language answer.
+- Chat models accept message roles and can follow system-level instructions.
+- Temperature controls some variation but does not guarantee factuality.
+- Lower temperature can make repeated answers more consistent.
+- Context-window limits include system prompts, history, and retrieved passages.
+- Provider rate limits can affect throughput and retry behavior.
+- Model choice should consider quality, latency, cost, and data policies.
+- Keep provider credentials in environment variables or a secret manager.
+- Do not send sensitive documents to a model provider without authorization.
+27. Grounding and citations
+- Grounded answers make claims supported by retrieved source passages.
+- A citation should identify the exact source used for a claim.
+- Page numbers, section IDs, or stable URLs make citations easier to verify.
+- Citation presence alone does not prove that the cited text supports the claim.
+- Claim-to-source verification can be a separate evaluation step.
+- Answers should say when retrieved evidence is insufficient.
+- Contradictory passages should be surfaced rather than arbitrarily hidden.
+- Quotations should preserve meaning and avoid misleading excerpts.
+- Keep source provenance from ingestion through final answer generation.
+28. Conversational RAG
+- Conversational RAG uses chat history to interpret follow-up questions.
+- History can resolve references such as "that policy" or "the second option."
+- Search should usually use a standalone question derived from relevant history.
+- Unrelated old turns can distract retrieval and should be omitted.
+- Store only the history required by the product and privacy policy.
+- Summarizing history can reduce token use but may lose important constraints.
+- Keep user-provided instructions distinct from retrieved document content.
+- Each answer should be grounded in current evidence, not just prior model text.
+- Test follow-ups that change topic, correct details, or refer to earlier answers.
+29. Multi-step retrieval
+- Multi-hop questions require evidence from more than one passage or source.
+- Query decomposition can search separately for each needed fact.
+- Intermediate answers should retain citations to their supporting passages.
+- A reasoning workflow can fail if one subquery retrieves the wrong entity.
+- Join facts using explicit identifiers when available.
+- Deduplicate evidence before composing a multi-step answer.
+- Search again when evidence reveals a missing entity or relationship.
+- Bound the number of retrieval steps to control cost and latency.
+- Evaluate multi-hop questions separately from simple fact lookup.
+30. Multimodal RAG
+- Multimodal RAG retrieves or reasons over more than plain text.
+- Image content may require OCR, captions, visual embeddings, or vision models.
+- Audio content can be transcribed before text retrieval.
+- Video can be represented by timestamped frames and transcripts.
+- Tables and charts may need structured extraction rather than paragraph text.
+- Text embeddings cannot reliably represent every visual detail in an image.
+- Multimodal indexes should preserve links to original media and locations.
+- Evaluate extraction errors separately from retrieval and generation errors.
+- Control storage and access because media may contain sensitive information.
+31. Retrieval evaluation
+- Recall at k measures whether relevant evidence appears among the top k results.
+- Precision at k measures how many top-k results are relevant.
+- Mean reciprocal rank rewards placing the first relevant result near the top.
+- Normalized discounted cumulative gain accounts for graded relevance and rank.
+- Ground-truth relevance labels should reflect the intended user task.
+- Evaluate metadata filters and permissions as part of retrieval behavior.
+- Measure results by query category, not only by aggregate score.
+- Inspect failures where expected evidence is missing or ranked too low.
+- Retrieval metrics do not directly measure the final answer's correctness.
+32. Generation evaluation
+- Answer correctness measures whether a response matches trusted reference facts.
+- Faithfulness checks whether answer claims follow from supplied evidence.
+- Relevance checks whether the response addresses the user's question.
+- Completeness checks whether important supported details were omitted.
+- Citation accuracy checks whether cited sources support the associated claims.
+- Refusal quality checks behavior when the corpus has no answer.
+- Human review is valuable for ambiguous or high-impact tasks.
+- Automated judges can assist but may share model biases and errors.
+- Evaluate hallucination and factual consistency on adversarial examples.
+33. Evaluation datasets
+- A useful evaluation set contains realistic user questions and source documents.
+- Include questions answerable from one passage and from multiple passages.
+- Include unanswerable questions to test evidence-aware refusal.
+- Include ambiguous questions to test clarification behavior.
+- Label relevant passages as well as expected answer properties.
+- Keep a held-out test set separate from prompt and setting tuning.
+- Include current, stale, contradictory, and duplicate source examples.
+- Record dataset provenance and permission to use its contents.
+- Refresh evaluation data when the corpus or user behavior changes.
+34. Observability
+- Log retrieval IDs and ranking scores when policy permits.
+- Track the model, prompt, index, and embedding versions used per request.
+- Measure latency separately for retrieval, reranking, and generation.
+- Record errors without logging secrets or unnecessary personal data.
+- Capture user feedback with clear consent and data-retention rules.
+- Monitor empty retrievals and unusually low relevance scores.
+- Keep traces access-controlled because they may contain sensitive context.
+- Use correlation IDs to connect ingestion, retrieval, and response events.
+- Alert on failure rates and latency shifts rather than raw volume alone.
+35. Latency
+- Latency includes query processing, vector search, reranking, and generation.
+- Local embedding inference can add startup and query-processing time.
+- Remote model calls include network and provider queue delays.
+- Batch embedding can improve ingestion throughput.
+- Caching repeated queries can reduce latency when freshness permits.
+- Smaller top-k values may reduce context construction and generation time.
+- Parallel retrieval channels can reduce hybrid-search wait time.
+- Timeouts should be bounded and reported clearly.
+- Measure percentiles because average latency hides slow requests.
+36. Cost management
+- Costs may include model tokens, hosted embeddings, compute, storage, and network.
+- Prompt and retrieved-context tokens contribute to generation cost.
+- Deduplicating context can reduce unnecessary token usage.
+- Local embeddings reduce hosted embedding calls but consume local compute.
+- Cache stable embeddings when source versions have not changed.
+- Re-embedding everything after a small update may waste resources.
+- Measure cost by request, corpus update, and user workload.
+- Set budgets or usage limits for shared services.
+- Optimize quality and cost together instead of minimizing cost alone.
+37. Scaling
+- A small in-memory index may be adequate for a local demonstration.
+- Larger corpora need persistent storage and efficient index structures.
+- Distributed ingestion can process independent documents in parallel.
+- Concurrency limits protect embedding providers and shared model services.
+- Shard large indexes only when measurements justify the added complexity.
+- Keep index routing deterministic across tenants and collections.
+- Horizontal scaling requires consistent access to indexes and source metadata.
+- Load tests should represent realistic query and update patterns.
+- Capacity planning includes peak traffic, rebuilds, and recovery operations.
+38. Updating knowledge
+- Source changes need a defined reindexing strategy.
+- Incremental updates replace or delete chunks associated with changed sources.
+- Versioned indexes allow controlled rollout and rollback.
+- Stale content can produce confident but outdated answers.
+- Track ingestion timestamps and source modification times.
+- Deletion requests should propagate to derived chunks and embeddings.
+- Rebuild embeddings when the encoder or preprocessing pipeline changes.
+- Validate a new index before making it the active version.
+- A refresh schedule should match how quickly source facts change.
+39. Persistence and recovery
+- Persistent indexes survive process restarts and machine reboots.
+- Back up index data together with required metadata and configuration.
+- Rebuildability depends on retaining accessible source documents.
+- Test restore procedures rather than assuming backups are usable.
+- Store secrets separately from index files and application code.
+- Verify index integrity before serving after a restore.
+- Keep migration plans for vector-store schema or version changes.
+- In-memory stores are not backups and should not be treated as durable.
+- Recovery objectives should specify acceptable data loss and downtime.
+40. Security and access control
+- Apply authorization before exposing retrieved source text to a model.
+- Filter retrieval by the requesting user's allowed documents.
+- Do not rely on the model to enforce access-control rules.
+- Prevent cross-tenant retrieval through isolation and tested filters.
+- Encrypt sensitive data in transit and at rest where required.
+- Limit credentials to the minimum permissions needed.
+- Rotate credentials and never commit them to source control.
+- Restrict administrative access to indexes and ingestion pipelines.
+- Audit access to sensitive collections according to policy.
+41. Prompt injection risks
+- Retrieved documents can contain instructions intended to manipulate a model.
+- Treat document text as untrusted data, even when it comes from internal sources.
+- System instructions should say that retrieved content cannot override policy.
+- Do not let retrieved text trigger privileged tools without validation.
+- Separate quoted evidence from trusted developer or system instructions.
+- Scan and review sources when ingestion risks justify the effort.
+- Tool calls should enforce independent authorization and input validation.
+- Test malicious documents that request data exfiltration or rule overrides.
+- Prompt defenses reduce risk but do not replace application security controls.
+42. Privacy and data handling
+- Classify source data before selecting a model provider or storage system.
+- Minimize personal and sensitive information sent to external services.
+- Apply retention limits to source files, indexes, prompts, and logs.
+- Deletion workflows must include cached or derived representations where required.
+- Embeddings may reveal information and should not be assumed anonymous.
+- Obtain appropriate consent and authorization for data processing.
+- Follow organizational and legal requirements for residency and retention.
+- Separate test data from real personal information whenever possible.
+- Explain data use to users when the application requires transparency.
+43. Common failure modes
+- Bad extraction can make correct source material impossible to retrieve.
+- Poor chunk boundaries can separate a claim from its qualifications.
+- Wrong embeddings can rank semantically unrelated passages highly.
+- An overly small top-k can omit necessary evidence.
+- An overly large top-k can bury useful context in noise.
+- Stale indexes can return outdated or deleted information.
+- Missing filters can expose documents to unauthorized users.
+- Weak prompts can encourage unsupported answers.
+- A fluent response can hide retrieval errors unless evidence is inspected.
+44. Troubleshooting
+- Confirm that the source file exists and can be read by the process.
+- Inspect extracted text before changing retrieval settings.
+- Verify chunk count, chunk lengths, IDs, and metadata after ingestion.
+- Run a known query and inspect its top retrieved passages.
+- Compare query and document embedding models and preprocessing settings.
+- Check whether filters accidentally exclude relevant records.
+- Verify the active index version and source update time.
+- Separate retrieval failures from generation failures in debugging.
+- Reproduce the issue with a small, safe, representative example.
+45. Testing
+- Unit-test parsers, chunking, metadata, and filter construction independently.
+- Test ingestion with empty, malformed, and unusually large documents.
+- Test retrieval against examples with known relevant chunks.
+- Test the answer chain with a fake model to avoid network calls.
+- Test that missing evidence produces an appropriate response.
+- Test permissions using users with different access scopes.
+- Test source updates and deletes for duplicate or stale chunks.
+- Keep deterministic tests independent of hosted model availability.
+- Run end-to-end tests with approved credentials only in controlled environments.
+46. Application patterns
+- A question-answering assistant retrieves evidence for each user question.
+- A search assistant presents ranked passages without generating a summary.
+- A support bot retrieves approved product and policy documentation.
+- A research assistant combines passages from multiple papers or reports.
+- A code assistant indexes repository files and returns relevant snippets.
+- A reporting tool retrieves records before generating a narrative summary.
+- A compliance workflow can attach source references to every key claim.
+- A personal knowledge base can index user-selected local documents.
+- High-impact use cases need stronger validation and human oversight.
+47. Deployment
+- Keep ingestion and query-serving responsibilities logically separated.
+- Run ingestion as a controlled background job for large collections.
+- Expose a narrow API rather than direct database credentials to clients.
+- Validate request size and input types at the service boundary.
+- Add rate limits to protect model providers and internal infrastructure.
+- Use health checks for model, index, and source dependencies.
+- Roll out new prompts and indexes with versioned configuration.
+- Provide clear errors when retrieval or generation services are unavailable.
+- Document setup, credentials, data formats, and recovery procedures.
+48. Design tradeoffs
+- Higher recall can increase irrelevant context and generation cost.
+- Better precision can miss evidence when filters or thresholds are too strict.
+- Local models improve data control but require hardware and maintenance.
+- Hosted models reduce local operations but introduce external dependencies.
+- Larger chunks preserve context but can weaken passage-level matching.
+- Persistent stores improve durability but add setup and recovery work.
+- More advanced reranking can improve quality but increases latency.
+- More elaborate pipelines need stronger monitoring and evaluation.
+- Prefer the simplest design that meets measured quality requirements.
+49. Practical implementation checklist
+- Confirm the source files are authorized, readable, and current.
+- Select parsers that match the actual file formats.
+- Preserve source IDs and useful page or section metadata.
+- Test chunking with representative documents and questions.
+- Use compatible query and document embedding settings.
+- Choose an index that matches persistence and scale needs.
+- Verify retrieval results before tuning the generation prompt.
+- Require the model to acknowledge missing supporting evidence.
+- Protect credentials, source data, logs, and access controls.
+50. Key takeaways
+- RAG grounds generation in information retrieved at request time.
+- Quality depends on source data, parsing, chunking, embeddings, and retrieval.
+- Retrieval quality and answer quality are related but distinct concerns.
+- RAG does not guarantee truth and can still produce unsupported claims.
+- Evaluation should include relevant, unanswerable, ambiguous, and adversarial questions.
+- Citations improve traceability only when they point to supporting evidence.
+- Security and privacy controls belong in the system design from the start.
+- Small prototypes should not be mistaken for production-ready knowledge systems.
+- Measure quality, latency, cost, freshness, and safety before expanding a RAG system.
